@@ -1,4 +1,4 @@
-using MeetingNotes.Services;
+﻿using MeetingNotes.Services;
 using MeetingNotes.ViewModels;
 using System.Windows;
 using System.Windows.Controls;
@@ -35,6 +35,12 @@ public partial class SettingsView : Page
         AddHandler(WpfToggleButton.CheckedEvent, new RoutedEventHandler(OnAnySettingChanged), true);
         AddHandler(WpfToggleButton.UncheckedEvent, new RoutedEventHandler(OnAnySettingChanged), true);
     }
+
+    private void AboutButton_Click(object sender, System.Windows.RoutedEventArgs e) =>
+        new AboutDialog { Owner = System.Windows.Window.GetWindow(this) }.ShowDialog();
+
+    private void AiResultsButton_Click(object sender, System.Windows.RoutedEventArgs e) =>
+        new AiResultsDialog { Owner = System.Windows.Window.GetWindow(this) }.ShowDialog();
 
     private void OnAnySettingChanged(object sender, TextChangedEventArgs e) => MarkDirty();
     private void OnAnySettingChanged(object sender, SelectionChangedEventArgs e) => MarkDirty();

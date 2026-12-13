@@ -1,4 +1,4 @@
-using MeetingNotes.Models;
+﻿using MeetingNotes.Models;
 using MeetingNotes.ViewModels;
 using System.Windows;
 using System.Windows.Input;
@@ -8,14 +8,15 @@ namespace MeetingNotes.Views;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _vm;
-    private bool _listPanelCollapsed;
-    private bool _sidebarCollapsed;
     private bool _searchVisible;
 
-    // Column widths remembered across a collapse/expand toggle so a user-dragged
-    // size is restored instead of snapping back to the original default.
-    private GridLength _sidebarColumnWidth = new(220);
-    private GridLength _listColumnWidth = new(300);
+    // The menu width is remembered across hide/show, and the folder row height across
+    // minimize/maximize, so a user-dragged size is restored rather than reset.
+    private GridLength _sidebarColumnWidth = new(320);
+    private double _foldersHeight = 300;
+    private bool _foldersMinimized;
+    private bool _meetingsMinimized;
+    private bool _rowsEven;
     private string _folderNameBeforeEdit = string.Empty;
 
     // Meetings currently being processed in the background, keyed by meeting ID. Lets the
@@ -112,6 +113,7 @@ public partial class MainWindow : Window
             NewMeetingButton.Visibility = Visibility.Visible;
             UpdateFolderTitle();
             ShowEmptyState();
+            ShowMeetingsRow();
         }
     }
 
@@ -123,17 +125,19 @@ public partial class MainWindow : Window
         await _vm.LoadAllMeetingsAsync();
         MeetingList.ItemsSource = _vm.Meetings;
         ShowEmptyState();
+        ShowMeetingsRow();
     }
 
-    private async void Trash_Click(object sender, MouseButtonEventArgs e)
+    private async void Trash_Click(object sender, RoutedEventArgs e)
     {
         if (IsRecordingActive()) return;
         foreach (var f in _vm.Folders) f.IsSelected = false;
-        FolderTitleText.Text = "🗑  Trash";
+        FolderTitleText.Text = "Trash";
         NewMeetingButton.Visibility = Visibility.Collapsed;
         await _vm.LoadTrashAsync();
         MeetingList.ItemsSource = _vm.Meetings;
         ShowEmptyState();
+        ShowMeetingsRow();
     }
 
     private async void HideFromTrash_Click(object sender, RoutedEventArgs e)
@@ -306,16 +310,6 @@ public partial class MainWindow : Window
                 ShowEmptyState();
             }
         }
-    }
-
-    private void AboutButton_Click(object sender, RoutedEventArgs e)
-    {
-        new AboutDialog { Owner = this }.ShowDialog();
-    }
-
-    private void AiResultsButton_Click(object sender, RoutedEventArgs e)
-    {
-        new AiResultsDialog { Owner = this }.ShowDialog();
     }
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
@@ -533,107 +527,161 @@ public partial class MainWindow : Window
             _activeProcessing.Remove(meeting.Id);
             _ = Dispatcher.InvokeAsync(async () =>
             {
-                await _vm.RefreshMeetingAsync(meeting.Id);
-                MeetingList.ItemsSource = _vm.Meetings;
-                var vm = _vm.Meetings.FirstOrDefault(m => m.Id == meeting.Id);
-                if (vm is null) return;
-
-                // Only jump the user over to the finished meeting if they're still
-                // watching this exact processing run. If they navigated elsewhere while it
-                // finished in the background, leave them where they are — the meeting list
-                // now reflects the Ready status and they can open it when they choose to.
-                if (ReferenceEquals(ContentFrame.Content, page))
+                try
                 {
-                    var detailPage = ShowMeetingDetail(vm);
-                    if (encryptAfter)
-                        await detailPage.EncryptMeetingNowAsync(skipConfirm: true);
+                    await _vm.RefreshMeetingAsync(meeting.Id);
+                    await RunSearchAsync();   // search results, or the folder's list
+                    // The list may show another folder by now, or the meeting was opened from
+                    // search results - whoever is watching still gets the finished meeting.
+                    var vm = _vm.Meetings.FirstOrDefault(m => m.Id == meeting.Id) ?? meetingVm;
+                    vm.Status = meeting.Status;
+                    vm.DurationDisplay = meeting.DurationDisplay;
+
+                    // Only jump the user over to the finished meeting if they're still
+                    // watching this exact processing run. If they navigated elsewhere while it
+                    // finished in the background, leave them where they are — the meeting list
+                    // now reflects the Ready status and they can open it when they choose to.
+                    if (ContentFrame.IsVisible && ReferenceEquals(ContentFrame.Content, page))
+                    {
+                        var detailPage = ShowMeetingDetail(vm);
+                        if (encryptAfter)
+                            await detailPage.EncryptMeetingNowAsync(skipConfirm: true);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    await App.GetService<Services.IAppLogger>().ErrorAsync(
+                        $"Could not show the finished meeting {meeting.Id}.", ex, nameof(MainWindow));
                 }
             });
         };
+        meetingVm.Status = MeetingStatus.Processing;
         page.StartProcessing(meetingVm.Id, appendTranscript, runAI, forceTranscribe);
         ContentFrame.Navigate(page);
     }
 
     private async void OnRecordingStopped(object? sender, (int meetingId, bool runAI, bool encryptAfter) args)
     {
-        var vm = _vm.Meetings.FirstOrDefault(m => m.Id == args.meetingId);
-        if (vm is null) return;
         // Only append when the existing transcript is real plaintext — not ciphertext from an
         // encrypted meeting (which would corrupt the transcript if appended to). Checked
         // against the DB row because list VMs don't carry the transcript column.
         var meeting = await App.GetService<Services.DatabaseService>().GetMeetingAsync(args.meetingId);
-        bool append = meeting is not null
-            && !string.IsNullOrWhiteSpace(meeting.Transcript)
+        if (meeting is null) return;
+
+        // Not necessarily in the visible list: a meeting opened from search results can be
+        // recorded too, and must still move on to processing.
+        var vm = _vm.Meetings.FirstOrDefault(m => m.Id == args.meetingId)
+            ?? (_vm.SelectedMeeting is { } selected && selected.Id == args.meetingId
+                ? selected : new MeetingViewModel(meeting));
+        bool append = !string.IsNullOrWhiteSpace(meeting.Transcript)
             && !meeting.IsEncrypted;
         ShowProcessingView(vm, append, args.runAI, args.encryptAfter);
     }
 
-    private void CollapseListButton_Click(object sender, RoutedEventArgs e)
-        => SetListPanelCollapsed(true);
-
-    private void ExpandListButton_Click(object sender, RoutedEventArgs e)
-        => SetListPanelCollapsed(false);
-
+    // ── Left column: folders row over meetings row ──────────────────────
     private void CollapseSidebarButton_Click(object sender, RoutedEventArgs e)
         => SetSidebarCollapsed(true);
 
     private void ExpandSidebarButton_Click(object sender, RoutedEventArgs e)
         => SetSidebarCollapsed(false);
 
-    private void SetListPanelCollapsed(bool collapse)
-    {
-        _listPanelCollapsed = collapse;
-        if (MeetingListPanel.Parent is System.Windows.Controls.Grid mainGrid)
-        {
-            var listCol  = mainGrid.ColumnDefinitions[2];
-            var splitCol = mainGrid.ColumnDefinitions[3];
-            if (collapse)
-            {
-                if (listCol.Width.IsAbsolute && listCol.Width.Value > 0)
-                    _listColumnWidth = listCol.Width;
-                listCol.MinWidth = 0;
-                listCol.Width  = new GridLength(0);
-                splitCol.Width = new GridLength(0);
-            }
-            else
-            {
-                listCol.MinWidth = 220;
-                listCol.Width  = _listColumnWidth;
-                splitCol.Width = new GridLength(6);
-            }
-        }
-        // Collapse button lives inside the panel — hide it when panel hides
-        MeetingListPanel.Visibility = collapse ? Visibility.Collapsed : Visibility.Visible;
-        // Expand button lives OUTSIDE the panel — always reachable
-        ExpandListButton.Visibility = collapse ? Visibility.Visible : Visibility.Collapsed;
-    }
-
     private void SetSidebarCollapsed(bool collapse)
     {
-        _sidebarCollapsed = collapse;
-        if (MeetingListPanel.Parent is System.Windows.Controls.Grid mainGrid)
+        if (collapse && SideColumn.Width.IsAbsolute)
+            _sidebarColumnWidth = SideColumn.Width;
+        SideColumn.MinWidth = collapse ? 0 : 240;
+        SideColumn.Width = collapse ? new GridLength(34) : _sidebarColumnWidth;
+        SideSplitterColumn.Width = new GridLength(collapse ? 6 : 10);
+        SidebarSplitter.Visibility = collapse ? Visibility.Collapsed : Visibility.Visible;
+        SidebarContent.Visibility = collapse ? Visibility.Collapsed : Visibility.Visible;
+        SidebarCollapsedStrip.Visibility = collapse ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Minimizes the folders and opens the meetings, after a folder is picked.</summary>
+    private void ShowMeetingsRow() => SetRows(foldersMinimized: true, meetingsMinimized: false);
+
+    private void FoldersMinButton_Click(object sender, RoutedEventArgs e) =>
+        SetRows(!_foldersMinimized, _foldersMinimized && _meetingsMinimized);
+
+    private void MeetingsMinButton_Click(object sender, RoutedEventArgs e) =>
+        SetRows(_meetingsMinimized && _foldersMinimized, !_meetingsMinimized);
+
+    // Maximize gives one row the whole column; pressing it again makes the rows even
+    private void FoldersMaxButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_meetingsMinimized) SetRows(false, false, even: true);
+        else SetRows(false, true);
+    }
+
+    private void MeetingsMaxButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_foldersMinimized) SetRows(false, false, even: true);
+        else SetRows(true, false);
+    }
+
+    private void RowSplitter_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e) =>
+        KeepDraggedRowHeight();
+
+    private void RowSplitter_KeyUp(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key is Key.Up or Key.Down) KeepDraggedRowHeight();
+    }
+
+    private void KeepDraggedRowHeight()
+    {
+        _foldersHeight = FoldersRow.ActualHeight;
+        _rowsEven = false;
+        ApplyRows();
+    }
+
+    private void SidebarContent_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyRows();
+
+    /// <summary>At least one row always stays open.</summary>
+    private void SetRows(bool foldersMinimized, bool meetingsMinimized, bool even = false)
+    {
+        _foldersMinimized = foldersMinimized;
+        _meetingsMinimized = meetingsMinimized && !foldersMinimized;
+        _rowsEven = even;
+        ApplyRows();
+    }
+
+    private void ApplyRows()
+    {
+        var star = new GridLength(1, GridUnitType.Star);
+        bool bothOpen = !_foldersMinimized && !_meetingsMinimized;
+
+        // The meetings row (150) and the bar under it always keep room on a short window
+        var tallestFolders = Math.Max(90, SidebarContent.ActualHeight - 220);
+
+        FoldersRow.MinHeight = _foldersMinimized ? 0 : 90;
+        MeetingsRow.MinHeight = _meetingsMinimized ? 0 : 150;
+        FoldersRow.Height = _foldersMinimized ? GridLength.Auto
+            : _meetingsMinimized || _rowsEven ? star
+            : new GridLength(Math.Clamp(_foldersHeight, 90, tallestFolders));
+        MeetingsRow.Height = _meetingsMinimized ? GridLength.Auto : star;
+
+        FoldersBody.Visibility = _foldersMinimized ? Visibility.Collapsed : Visibility.Visible;
+        MeetingsBody.Visibility = _meetingsMinimized ? Visibility.Collapsed : Visibility.Visible;
+        RowSplitter.Visibility = bothOpen ? Visibility.Visible : Visibility.Hidden;
+
+        DescribeRowButtons(FoldersMinButton, FoldersMinIcon, FoldersMaxButton, "folders",
+            _foldersMinimized, _meetingsMinimized);
+        DescribeRowButtons(MeetingsMinButton, MeetingsMinIcon, MeetingsMaxButton, "meetings",
+            _meetingsMinimized, _foldersMinimized);
+    }
+
+    private void DescribeRowButtons(System.Windows.Controls.Button minButton, System.Windows.Shapes.Path minIcon,
+        System.Windows.Controls.Button maxButton, string name, bool minimized, bool otherMinimized)
+    {
+        minIcon.Data = (System.Windows.Media.Geometry)FindResource(minimized ? "IconChevronRight" : "IconChevronDown");
+        Describe(minButton, minimized ? $"Show {name}" : $"Minimize {name}");
+        Describe(maxButton, otherMinimized ? "Make rows even" : $"Maximize {name}");
+
+        static void Describe(System.Windows.Controls.Button button, string text)
         {
-            var sideCol  = mainGrid.ColumnDefinitions[0];
-            var splitCol = mainGrid.ColumnDefinitions[1];
-            if (collapse)
-            {
-                if (sideCol.Width.IsAbsolute && sideCol.Width.Value > 32)
-                    _sidebarColumnWidth = sideCol.Width;
-                // Collapse to a thin 32px strip so the expand button stays visible
-                // without overlapping the meeting list panel at all
-                sideCol.MinWidth = 0;
-                sideCol.Width  = new GridLength(32);
-                splitCol.Width = new GridLength(0);
-            }
-            else
-            {
-                sideCol.MinWidth = 160;
-                sideCol.Width  = _sidebarColumnWidth;
-                splitCol.Width = new GridLength(6);
-            }
+            button.ToolTip = text;
+            System.Windows.Automation.AutomationProperties.SetName(button, text);
         }
-        SidebarContent.Visibility        = collapse ? Visibility.Collapsed : Visibility.Visible;
-        SidebarCollapsedStrip.Visibility = collapse ? Visibility.Visible   : Visibility.Collapsed;
     }
 
     private void ShowEmptyState()

@@ -16,6 +16,7 @@
   "EncryptMeetingByDefault": false,
   "GlobalRecordHotkeyEnabled": false,
   "Theme": "System",
+  "ContentTextScale": 100,
   "MinimizeToTrayOnClose": true,
   "ShowTrayTimer": true,
   "AppWatcherEnabled": true,

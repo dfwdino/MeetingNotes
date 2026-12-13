@@ -1,4 +1,4 @@
-using MeetingNotes.Models;
+﻿using MeetingNotes.Models;
 using MeetingNotes.Services;
 using MeetingNotes.ViewModels;
 using System.Windows.Controls;
@@ -101,10 +101,7 @@ public partial class ProcessingView : Page
         switch (step)
         {
             case "saving-audio":
-                Step0Icon.Foreground = System.Windows.Media.Brushes.White;
-                SaveAudioStatusText.Text = "In progress...";
-                SaveAudioStatusText.Foreground = new System.Windows.Media.SolidColorBrush(
-                    System.Windows.Media.Color.FromRgb(0, 120, 212));
+                Activate(Step0Dot, Step0Icon, SaveAudioStatusText);
                 if (!string.IsNullOrEmpty(_vm.AudioFileName))
                 {
                     AudioFileIdText.Text = $"File: {_vm.AudioFileName}";
@@ -112,43 +109,40 @@ public partial class ProcessingView : Page
                 }
                 break;
             case "audio-saved":
-                Step0Check.Visibility = System.Windows.Visibility.Visible;
-                SaveAudioStatusText.Text = "Done";
-                SaveAudioStatusText.Foreground = new System.Windows.Media.SolidColorBrush(
-                    System.Windows.Media.Color.FromRgb(76, 175, 80));
+                Finish(Step0Check, SaveAudioStatusText, "Done");
                 break;
             case "transcribing":
-                Step1Icon.Foreground = System.Windows.Media.Brushes.White;
-                TranscribeStatusText.Text = "In progress...";
-                TranscribeStatusText.Foreground = new System.Windows.Media.SolidColorBrush(
-                    System.Windows.Media.Color.FromRgb(0, 120, 212));
+                Activate(Step1Dot, Step1Icon, TranscribeStatusText);
                 break;
             case "transcribed":
-                Step1Check.Visibility            = System.Windows.Visibility.Visible;
                 TranscribeProgressBar.Visibility = System.Windows.Visibility.Collapsed;
                 TranscribeEtaText.Visibility     = System.Windows.Visibility.Collapsed;
-                TranscribeStatusText.Text        = "Done";
-                TranscribeStatusText.Foreground  = new System.Windows.Media.SolidColorBrush(
-                    System.Windows.Media.Color.FromRgb(76, 175, 80));
+                Finish(Step1Check, TranscribeStatusText, "Done");
                 break;
             case "summarizing":
-                Step2Icon.Foreground = System.Windows.Media.Brushes.White;
-                SummarizeStatusText.Text = "In progress...";
-                SummarizeStatusText.Foreground = new System.Windows.Media.SolidColorBrush(
-                    System.Windows.Media.Color.FromRgb(0, 120, 212));
+                Activate(Step2Dot, Step2Icon, SummarizeStatusText);
                 break;
             case "summarized":
-                Step2Check.Visibility = System.Windows.Visibility.Visible;
-                SummarizeStatusText.Text = "Done";
-                SummarizeStatusText.Foreground = new System.Windows.Media.SolidColorBrush(
-                    System.Windows.Media.Color.FromRgb(76, 175, 80));
+                Finish(Step2Check, SummarizeStatusText, "Done");
                 break;
             case "summarize-skipped":
-                Step2Check.Visibility = System.Windows.Visibility.Visible;
-                SummarizeStatusText.Text = "Skipped";
-                SummarizeStatusText.Foreground = new System.Windows.Media.SolidColorBrush(
-                    System.Windows.Media.Color.FromRgb(136, 136, 136));
+                Finish(Step2Check, SummarizeStatusText, "Skipped", "TextSecondaryBrush");
                 break;
         }
+    }
+
+    private static void Activate(Border dot, TextBlock number, TextBlock status)
+    {
+        dot.SetResourceReference(Border.BackgroundProperty, "AccentBrush");
+        number.SetResourceReference(TextBlock.ForegroundProperty, "OnAccentBrush");
+        status.Text = "In progress...";
+        status.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+    }
+
+    private static void Finish(TextBlock check, TextBlock status, string text, string brush = "ReadyTextBrush")
+    {
+        check.Visibility = System.Windows.Visibility.Visible;
+        status.Text = text;
+        status.SetResourceReference(TextBlock.ForegroundProperty, brush);
     }
 }

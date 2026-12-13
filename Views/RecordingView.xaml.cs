@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text;
 using System.Windows.Documents;
 using MeetingNotes.Models;
@@ -6,9 +6,7 @@ using MeetingNotes.Services;
 using MeetingNotes.ViewModels;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using System.Windows.Media.Animation;
-using WpfColor = System.Windows.Media.Color;
 using System.Windows.Threading;
 using WpfMsgBox = System.Windows.MessageBox;
 
@@ -52,7 +50,7 @@ public partial class RecordingView : Page
         _encryptAfter = encryptAfter;
         _meetingVm = vm;
         MeetingTitleText.Text = vm.Title;
-        FolderBadgeText.Text = $"📁 {folderName}";
+        FolderBadgeText.Text = folderName;
         _meetingLoadTask = LoadMeetingAndDevicesAsync(vm);
     }
 
@@ -94,6 +92,7 @@ public partial class RecordingView : Page
 
         PreRecordPanel.Visibility  = Visibility.Collapsed;
         RecordingPanel.Visibility  = Visibility.Visible;
+        RecBadge.Visibility        = Visibility.Visible;
         InitializeDotAnimation();
 
         await StartRecordingAsync(loopbackId, micId);
@@ -120,6 +119,7 @@ public partial class RecordingView : Page
             LoopbackLabel.Text = ld.Name;
 
         _meeting.Status           = MeetingStatus.Recording;
+        if (_meetingVm is not null) _meetingVm.Status = MeetingStatus.Recording;
         _meeting.RecordingStarted = DateTime.Now;
         _meeting.AudioFilePath    = outputPath;
         _meeting.WhisperPromptTerms = string.IsNullOrWhiteSpace(PromptTermsBox.Text)
@@ -162,6 +162,7 @@ public partial class RecordingView : Page
 
         _meeting.RecordingEnded = DateTime.Now;
         _meeting.Status = MeetingStatus.Processing;
+        if (_meetingVm is not null) _meetingVm.Status = MeetingStatus.Processing;
 
         if (!string.IsNullOrWhiteSpace(QuickNotesBox.Text))
             _meeting.MyNotes = AppendQuickNotes(_meeting.MyNotes, QuickNotesBox.Text);
@@ -172,7 +173,7 @@ public partial class RecordingView : Page
         RecordingStopped?.Invoke(this, (_meeting.Id, _runAI, _encryptAfter));
     }
 
-    private void LoopbackBorder_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    private void LoopbackButton_Click(object sender, RoutedEventArgs e)
     {
         if (!_isRecording) return;
 
@@ -188,11 +189,11 @@ public partial class RecordingView : Page
         }
 
         _audio.SetLoopbackMuted(!currentlyMuted);
-        UpdateBadgeState(LoopbackBorder, LoopbackDot, LoopbackLabel,
+        UpdateBadgeState(LoopbackButton, LoopbackDot, LoopbackLabel,
             "System Audio", _audio.IsLoopbackMuted);
     }
 
-    private void MicBorder_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    private void MicButton_Click(object sender, RoutedEventArgs e)
     {
         if (!_isRecording) return;
 
@@ -208,29 +209,19 @@ public partial class RecordingView : Page
         }
 
         _audio.SetMicMuted(!currentlyMuted);
-        UpdateBadgeState(MicBorder, MicDot, MicLabel,
+        UpdateBadgeState(MicButton, MicDot, MicLabel,
             "Microphone", _audio.IsMicMuted);
     }
 
-    private static void UpdateBadgeState(Border border, System.Windows.Shapes.Ellipse dot,
+    private static void UpdateBadgeState(System.Windows.Controls.Button chip, System.Windows.Shapes.Ellipse dot,
         TextBlock label, string baseName, bool muted)
     {
-        if (muted)
-        {
-            border.Background  = new SolidColorBrush(WpfColor.FromRgb(30, 20, 20));
-            border.BorderBrush = new SolidColorBrush(WpfColor.FromRgb(80, 30, 30));
-            dot.Fill           = new SolidColorBrush(WpfColor.FromRgb(150, 50, 50));
-            label.Text         = baseName + " (muted)";
-            label.Foreground   = new SolidColorBrush(WpfColor.FromRgb(150, 50, 50));
-        }
-        else
-        {
-            border.Background  = new SolidColorBrush(WpfColor.FromRgb(21, 31, 21));
-            border.BorderBrush = new SolidColorBrush(WpfColor.FromRgb(26, 61, 26));
-            dot.Fill           = new SolidColorBrush(WpfColor.FromRgb(76, 175, 80));
-            label.Text         = baseName;
-            label.Foreground   = new SolidColorBrush(WpfColor.FromRgb(76, 175, 80));
-        }
+        var text = muted ? "RecordTextBrush" : "ReadyTextBrush";
+        chip.SetResourceReference(BackgroundProperty, muted ? "RecordPillBrush" : "ReadyPillBrush");
+        chip.SetResourceReference(ForegroundProperty, text);
+        dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, text);
+        label.Text = muted ? baseName + " (muted)" : baseName;
+        System.Windows.Automation.AutomationProperties.SetName(chip, label.Text);
     }
 
     private void OnAudioLevel(object? sender, float level)

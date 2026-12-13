@@ -1,4 +1,4 @@
-using MeetingNotes.Models;
+﻿using MeetingNotes.Models;
 using MeetingNotes.Services;
 using MeetingNotes.ViewModels;
 using System.IO;
@@ -9,10 +9,7 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
-using System.Windows.Media;
 using System.Windows.Input;
-using WpfColor = System.Windows.Media.Color;
-using WpfBrushes = System.Windows.Media.Brushes;
 using WpfButton = System.Windows.Controls.Button;
 using WpfHorizontalAlignment = System.Windows.HorizontalAlignment;
 
@@ -28,7 +25,6 @@ public partial class MeetingDetailView : Page
     private bool _notesChanged;
     private bool _suppressNoteChange;
     private bool _suppressEncryptEvent;
-    private bool _unlockButtonSwapped;
     private bool _showTimestamps = true;
     private System.Windows.Threading.DispatcherTimer? _saveTimer;
     // Decrypted content held in memory only (never written back to DB)
@@ -46,6 +42,48 @@ public partial class MeetingDetailView : Page
         _llm = llm;
         _settings = settings;
         SetupSaveTimer();
+        ApplyTextSize(_settings.ContentTextScale);
+    }
+
+    private const int MinTextScale = 80;
+    private const int MaxTextScale = 200;
+    private const int TextScaleStep = 10;
+
+    // A zoom rather than a font change, so the sizes saved inside the notes' RTF stay untouched
+    private void ApplyTextSize(int percent)
+    {
+        percent = Math.Clamp(percent, MinTextScale, MaxTextScale);
+        _settings.ContentTextScale = percent;
+
+        var zoom = new System.Windows.Media.ScaleTransform(percent / 100.0, percent / 100.0);
+        MyNotesBox.LayoutTransform     = zoom;
+        TranscriptText.LayoutTransform = zoom;
+        SummaryCards.LayoutTransform   = zoom;
+        ChatMessages.LayoutTransform   = zoom;
+
+        TextSizeButton.Content      = $"{percent}%";
+        SmallerTextButton.IsEnabled = percent > MinTextScale;
+        LargerTextButton.IsEnabled  = percent < MaxTextScale;
+    }
+
+    private void ChangeTextSize(int percent)
+    {
+        var previous = _settings.ContentTextScale;
+        ApplyTextSize(percent);
+        if (_settings.ContentTextScale != previous)
+            SettingsService.Save(_settings);
+    }
+
+    private void SmallerText_Click(object sender, RoutedEventArgs e) => ChangeTextSize(_settings.ContentTextScale - TextScaleStep);
+    private void LargerText_Click(object sender, RoutedEventArgs e) => ChangeTextSize(_settings.ContentTextScale + TextScaleStep);
+    private void ResetText_Click(object sender, RoutedEventArgs e) => ChangeTextSize(100);
+
+    private void Page_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (Keyboard.Modifiers != ModifierKeys.Control || TextSizePanel.Visibility != Visibility.Visible) return;
+
+        ChangeTextSize(_settings.ContentTextScale + (e.Delta > 0 ? TextScaleStep : -TextScaleStep));
+        e.Handled = true;
     }
 
     public async void LoadMeeting(MeetingViewModel vm)
@@ -73,6 +111,13 @@ public partial class MeetingDetailView : Page
             vm.Status           = full.Status;
         }
 
+        TitleText.Text = vm.Title;
+        Steps.Step = vm.Status switch
+        {
+            MeetingStatus.Ready      => 2,
+            MeetingStatus.Processing => 1,
+            _                        => 0
+        };
         MetaText.Text = string.IsNullOrEmpty(vm.DurationDisplay)
                             ? vm.DateDisplay
                             : $"{vm.DateDisplay}  ({vm.DurationDisplay})";
@@ -91,11 +136,13 @@ public partial class MeetingDetailView : Page
             PendingReEncryptBanner.Visibility = vm.PendingReEncrypt ? Visibility.Visible : Visibility.Collapsed;
             LoadRichText(vm.MyNotes);
             TranscriptText.Text = AddLineSpacing(ApplyTimestampFilter(vm.Transcript));
-            SummaryText.Text    = AddLineSpacing(vm.Summary);
+            ShowSummary(vm.Summary);
 
             // Show appropriate default tab
             if (vm.Status == MeetingStatus.Ready)
                 SwitchTab(string.IsNullOrWhiteSpace(vm.Summary) ? "Transcript" : "Summary");
+            else if (vm.Status == MeetingStatus.New)
+                ShowReadyScreen();
             else
                 SwitchTab("MyNotes");
         }
@@ -104,18 +151,14 @@ public partial class MeetingDetailView : Page
         if (!vm.IsEncrypted)
             await LoadChatHistoryAsync(vm.Id);
 
-        NewMeetingPanel.Visibility = vm.Status == MeetingStatus.New && !vm.IsEncrypted
-            ? Visibility.Visible : Visibility.Collapsed;
-
         var hasContent = vm.Status != MeetingStatus.New;
         var showActions = hasContent && !vm.IsEncrypted;
         // The mode dropdown also applies to new recordings (RecordButton_Click reads it),
         // so it stays visible in the Record Ready state — only encrypted meetings hide it.
         var showMode = !vm.IsEncrypted;
         ExportButton.Visibility          = showActions ? Visibility.Visible : Visibility.Collapsed;
-        SepAfterExport.Visibility        = showActions ? Visibility.Visible : Visibility.Collapsed;
-        SepAfterEncrypt.Visibility       = showMode ? Visibility.Visible : Visibility.Collapsed;
-        ReprocessModeComboBox.Visibility = showMode ? Visibility.Visible : Visibility.Collapsed;
+        ModePanel.Visibility             = showMode ? Visibility.Visible : Visibility.Collapsed;
+        MoreButton.Visibility            = vm.IsEncrypted ? Visibility.Collapsed : Visibility.Visible;
         ReprocessButton.Visibility       = showActions ? Visibility.Visible : Visibility.Collapsed;
 
         var hasAudio = !vm.IsEncrypted && !string.IsNullOrEmpty(vm.AudioFilePath) && File.Exists(vm.AudioFilePath);
@@ -143,16 +186,11 @@ public partial class MeetingDetailView : Page
 
     private void ShowEncryptedState()
     {
-        // If the user had previously unlocked+re-locked in this view instance, the Unlock
-        // button was swapped to a Re-lock button — put it back so Unlock works again.
-        if (_unlockButtonSwapped)
-        {
-            UnlockButton.Click -= RelockButton_Click;
-            UnlockButton.Click += UnlockButton_Click;
-            _unlockButtonSwapped = false;
-        }
-        UnlockButton.Content = "🔑  Unlock to View";
-        EncryptedBadgeText.Text = "🔒 Encrypted";
+        PlayAudioButton.Visibility = Visibility.Collapsed;   // encrypting deletes the audio
+        RelockButton.Visibility = Visibility.Collapsed;
+        MoreButton.IsChecked = false;
+        MoreButton.Visibility = Visibility.Collapsed;
+        EncryptedBadgeText.Text = "Encrypted";
 
         EncryptMeetingCheckBox.Visibility = Visibility.Collapsed;
         EncryptedBadge.Visibility = Visibility.Visible;
@@ -203,7 +241,7 @@ public partial class MeetingDetailView : Page
         try { MyNotesBox.Document.Blocks.Clear(); }
         finally { _suppressNoteChange = false; }
         TranscriptText.Text = string.Empty;
-        SummaryText.Text = string.Empty;
+        ShowSummary(null);
         ChatSearchBox.Text = string.Empty;
         ChatMessages.Children.Clear();
     }
@@ -213,6 +251,7 @@ public partial class MeetingDetailView : Page
     private async void EncryptCheckBox_Checked(object sender, RoutedEventArgs e)
     {
         if (_suppressEncryptEvent || _meetingVm is null) return;
+        if (_meetingVm.Status == MeetingStatus.Ready) MoreButton.IsChecked = false;
         // Only encrypt immediately if the meeting already has content (Ready)
         if (_meetingVm.Status == MeetingStatus.Ready)
             await EncryptMeetingNowAsync();
@@ -311,9 +350,6 @@ public partial class MeetingDetailView : Page
             NewMeetingPanel.Visibility       = Visibility.Collapsed;
             ReprocessButton.Visibility       = Visibility.Collapsed;
             ExportButton.Visibility          = Visibility.Collapsed;
-            ReprocessModeComboBox.Visibility = Visibility.Collapsed;
-            SepAfterExport.Visibility        = Visibility.Collapsed;
-            SepAfterEncrypt.Visibility       = Visibility.Collapsed;
         }
         catch (Exception ex)
         {
@@ -383,6 +419,8 @@ public partial class MeetingDetailView : Page
                 EncryptMeetingCheckBox.Visibility = Visibility.Collapsed;
                 TabBar.Visibility = Visibility.Visible;
                 TabChat.Visibility = Visibility.Visible;
+                MoreButton.Visibility = Visibility.Visible;
+                ModePanel.Visibility = Visibility.Collapsed;
                 if (!string.IsNullOrWhiteSpace(_decryptedTranscript))
                     ReSummarizeButton.Visibility = Visibility.Visible;
 
@@ -391,7 +429,7 @@ public partial class MeetingDetailView : Page
 
                 LoadRichText(_decryptedNotes);
                 TranscriptText.Text = AddLineSpacing(ApplyTimestampFilter(_decryptedTranscript));
-                SummaryText.Text    = AddLineSpacing(_decryptedSummary);
+                ShowSummary(_decryptedSummary);
 
                 await LoadDecryptedChatHistoryAsync(_meetingVm.Id, dataKey);
                 SwitchTab(string.IsNullOrWhiteSpace(_decryptedSummary) ? "Transcript" : "Summary");
@@ -413,17 +451,13 @@ public partial class MeetingDetailView : Page
     private void ShowUnlockedBadge()
     {
         EncryptedBadge.Visibility = Visibility.Visible;
-        EncryptedBadgeText.Text = "🔓 Unlocked";
-
-        // Swap the Unlock button to a Re-lock button
-        UnlockButton.Content = "🔒  Re-lock";
-        UnlockButton.Click -= UnlockButton_Click;
-        UnlockButton.Click += RelockButton_Click;
-        _unlockButtonSwapped = true;
+        EncryptedBadgeText.Text = "Unlocked";
+        RelockButton.Visibility = Visibility.Visible;
     }
 
     private async void RelockButton_Click(object sender, RoutedEventArgs e)
     {
+        MoreButton.IsChecked = false;
         _saveTimer?.Stop();
         if (_notesChanged)
             await AutoSaveAsync();
@@ -473,18 +507,29 @@ public partial class MeetingDetailView : Page
             && !string.IsNullOrWhiteSpace(_meetingVm?.Transcript);
         SplitButton.Visibility = canSplit ? Visibility.Visible : Visibility.Collapsed;
 
-        // Highlight active tab
+        HighlightTab(tab);
+    }
+
+    private void HighlightTab(string? tab)
+    {
         foreach (var btn in new[] { TabMyNotes, TabTranscript, TabSummary, TabChat })
         {
-            bool active = btn.Tag?.ToString() == tab;
-            btn.Foreground = active
-                ? new SolidColorBrush(WpfColor.FromRgb(0, 120, 212))
-                : new SolidColorBrush(WpfColor.FromRgb(136, 136, 136));
-            btn.BorderBrush = active
-                ? new SolidColorBrush(WpfColor.FromRgb(0, 120, 212))
-                : WpfBrushes.Transparent;
+            var active = btn.Tag?.ToString() == tab;
+            btn.SetResourceReference(BackgroundProperty, active ? "PanelBackgroundBrush" : "TransparentBrush");
         }
     }
+
+    private void ShowReadyScreen()
+    {
+        MyNotesPanel.Visibility    = Visibility.Collapsed;
+        TranscriptPanel.Visibility = Visibility.Collapsed;
+        SummaryPanel.Visibility    = Visibility.Collapsed;
+        ChatPanel.Visibility       = Visibility.Collapsed;
+        NewMeetingPanel.Visibility = Visibility.Visible;
+        HighlightTab(null);
+    }
+
+    private void ShowSummary(string? text) => SummaryCards.ItemsSource = SummaryFormatter.Parse(text);
 
     private (bool runAI, bool forceTranscribe) GetReprocessMode()
     {
@@ -582,6 +627,7 @@ public partial class MeetingDetailView : Page
 
     private void ReprocessButton_Click(object sender, RoutedEventArgs e)
     {
+        MoreButton.IsChecked = false;
         if (_meetingVm is null) return;
         var mainWindow = Window.GetWindow(this) as MainWindow;
         var (runAI, forceTranscribe) = GetReprocessMode();
@@ -590,6 +636,7 @@ public partial class MeetingDetailView : Page
 
     private async void ExportButton_Click(object sender, RoutedEventArgs e)
     {
+        MoreButton.IsChecked = false;
         if (_meetingVm is null) return;
 
         var safeName = string.Concat(_meetingVm.Title
@@ -888,10 +935,11 @@ public partial class MeetingDetailView : Page
         if (_meetingVm is null || _dataKey is null || string.IsNullOrWhiteSpace(_decryptedTranscript))
             return;
 
+        MoreButton.IsChecked = false;
         ReSummarizeButton.IsEnabled = false;
         ReSummarizeButton.Content = "Summarizing...";
         SwitchTab("Summary");
-        SummaryText.Text = "Generating summary...";
+        ShowSummary("Generating summary...");
 
         try
         {
@@ -902,7 +950,7 @@ public partial class MeetingDetailView : Page
                 new Progress<string>(chunk =>
                 {
                     accumulated.Append(chunk);
-                    Dispatcher.Invoke(() => SummaryText.Text = accumulated.ToString());
+                    Dispatcher.Invoke(() => ShowSummary(accumulated.ToString()));
                 }));
 
             var timestamp = DateTime.Now.ToString("M/d/yyyy h:mm:ss tt");
@@ -916,13 +964,13 @@ public partial class MeetingDetailView : Page
                 _meetingVm.Summary = meeting.Summary;
             }
 
-            SummaryText.Text = AddLineSpacing(_decryptedSummary);
+            ShowSummary(_decryptedSummary);
         }
         catch (Exception ex)
         {
-            SummaryText.Text = ex is HttpRequestException
+            ShowSummary(ex is HttpRequestException
                 ? "⚠ Could not reach the AI. Make sure Ollama (or LM Studio) is running and try again."
-                : $"⚠ Summarization failed: {ex.Message}";
+                : $"⚠ Summarization failed: {ex.Message}");
         }
         finally
         {
@@ -978,7 +1026,7 @@ public partial class MeetingDetailView : Page
         _meetingVm.Transcript = part1;
         _meetingVm.Summary    = null;
         TranscriptText.Text   = AddLineSpacing(ApplyTimestampFilter(part1));
-        SummaryText.Text      = string.Empty;
+        ShowSummary(null);
 
         MeetingSplit?.Invoke(this, newMeeting);
 
@@ -1027,21 +1075,19 @@ public partial class MeetingDetailView : Page
             Margin = new Thickness(0, 0, 0, 12),
             MaxWidth = 440,
             HorizontalAlignment = isUser ? WpfHorizontalAlignment.Right : WpfHorizontalAlignment.Left,
-            Background = new SolidColorBrush(isUser
-                ? WpfColor.FromRgb(0, 78, 140)
-                : WpfColor.FromRgb(37, 37, 37)),
-            CornerRadius = new CornerRadius(isUser ? 12 : 4, 12, isUser ? 4 : 12, 12),
+            CornerRadius = new CornerRadius(16, 16, isUser ? 4 : 16, isUser ? 16 : 4),
             Padding = new Thickness(14, 10, 14, 10)
         };
+        container.SetResourceReference(Border.BackgroundProperty, isUser ? "AccentBrush" : "SoftBrush");
 
         var textBlock = new TextBlock
         {
             Text = message,
-            Foreground = new SolidColorBrush(WpfColor.FromRgb(220, 220, 220)),
-            FontSize = 13,
+            FontSize = 13.5,
             TextWrapping = TextWrapping.Wrap,
             LineHeight = 22
         };
+        textBlock.SetResourceReference(TextBlock.ForegroundProperty, isUser ? "OnAccentBrush" : "TextPrimaryBrush");
 
         container.Child = textBlock;
         ChatMessages.Children.Add(container);

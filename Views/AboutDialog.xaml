@@ -1,4 +1,5 @@
-<Window x:Class="MeetingNotes.Views.AboutDialog"
+﻿<Window x:Class="MeetingNotes.Views.AboutDialog"
+        FontFamily="{DynamicResource AppFont}"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.modernwpf.com/2019"
@@ -18,13 +19,13 @@
                    VerticalAlignment="Center" Margin="0,0,12,0"
                    RenderOptions.BitmapScalingMode="HighQuality"/>
             <TextBlock Text="Meeting Notes" Foreground="{DynamicResource TextPrimaryBrush}"
-                       FontSize="26" FontWeight="SemiBold" FontFamily="Segoe UI"
+                       FontSize="26" FontWeight="SemiBold" 
                        VerticalAlignment="Center"/>
         </StackPanel>
 
         <!-- Version -->
         <TextBlock x:Name="VersionText" HorizontalAlignment="Center"
-                   Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" FontFamily="Segoe UI"
+                   Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" 
                    Margin="0,0,0,28"/>
 
         <!-- Divider -->
@@ -33,16 +34,16 @@
         <!-- Author -->
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,12">
             <TextBlock Text="Developed by " Foreground="{DynamicResource TextSecondaryBrush}"
-                       FontSize="13" FontFamily="Segoe UI" VerticalAlignment="Center"/>
+                       FontSize="13"  VerticalAlignment="Center"/>
             <TextBlock Text="Shane" Foreground="{DynamicResource TextPrimaryBrush}"
-                       FontSize="13" FontWeight="SemiBold" FontFamily="Segoe UI"
+                       FontSize="13" FontWeight="SemiBold" 
                        VerticalAlignment="Center"/>
         </StackPanel>
 
         <!-- GitHub link -->
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,10">
             <TextBlock Text="GitHub: " Foreground="{DynamicResource TextSecondaryBrush}"
-                       FontSize="13" FontFamily="Segoe UI" VerticalAlignment="Center"/>
+                       FontSize="13"  VerticalAlignment="Center"/>
             <TextBlock VerticalAlignment="Center">
                 <Hyperlink x:Name="GitHubLink" RequestNavigate="GitHubLink_RequestNavigate"
                            NavigateUri="https://github.com/dfwdino/MeetingNotes"
@@ -55,7 +56,7 @@
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,25">
             <TextBlock Text="Buy Me Coffee: " Foreground="{DynamicResource TextSecondaryBrush}"
-FontSize="13" FontFamily="Segoe UI" VerticalAlignment="Center"/>
+FontSize="13"  VerticalAlignment="Center"/>
             <TextBlock VerticalAlignment="Center">
 
 <Hyperlink x:Name="BuyMeACoffeeLink" RequestNavigate="GitHubLink_RequestNavigate"

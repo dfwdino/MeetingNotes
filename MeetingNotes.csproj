@@ -14,9 +14,9 @@
     <!-- Only copy English satellite assemblies — removes the 100+ language folders -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <ApplicationIcon>MeetingNotes.ico</ApplicationIcon>
-    <Version>1.2026.12.12</Version>
-    <AssemblyVersion>1.2026.12.12</AssemblyVersion>
-    <FileVersion>1.2026.12.12</FileVersion>
+    <Version>1.2026.12.13</Version>
+    <AssemblyVersion>1.2026.12.13</AssemblyVersion>
+    <FileVersion>1.2026.12.13</FileVersion>
     <Company>Shane</Company>
     <Product>Meeting Notes</Product>
   </PropertyGroup>
@@ -34,6 +34,11 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Resource Include="MeetingNotes.ico" />
+    <!-- Chakra Petch (SIL Open Font License) - the app font. The license ships with the app. -->
+    <Resource Include="Fonts\*.ttf" />
+    <Content Include="Fonts\OFL.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <!-- MSIX package manifest (used when publishing with -p:WindowsPackageType=MSIX) -->
     <None Include="Package.appxmanifest">
       <SubType>Designer</SubType>

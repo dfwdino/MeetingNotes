@@ -1,4 +1,4 @@
-<Window x:Class="MeetingNotes.Views.MainWindow"
+﻿<Window x:Class="MeetingNotes.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.modernwpf.com/2019"
@@ -7,121 +7,89 @@
         ui:WindowHelper.UseModernWindowStyle="True"
         Title="Meeting Notes" Height="760" Width="1280" Icon="/MeetingNotes.ico"
         MinHeight="600" MinWidth="900"
+        FontFamily="{DynamicResource AppFont}"
         Background="{DynamicResource AppBackgroundBrush}"
         WindowStartupLocation="CenterScreen">
 
-    <Grid>
+    <Grid Margin="10,6,10,10">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="220" MinWidth="160" MaxWidth="520"/>
-            <ColumnDefinition Width="6" />
-            <ColumnDefinition Width="300" MinWidth="220" MaxWidth="720"/>
-            <ColumnDefinition Width="6"/>
-            <ColumnDefinition Width="*"/>
+            <ColumnDefinition x:Name="SideColumn" Width="320" MinWidth="240" MaxWidth="560"/>
+            <ColumnDefinition x:Name="SideSplitterColumn" Width="10"/>
+            <ColumnDefinition Width="*" MinWidth="380"/>
         </Grid.ColumnDefinitions>
 
-        <!-- Left Border Lines + drag handles to resize the folder / meeting-list columns -->
-        <Rectangle Grid.Column="1" Width="1" HorizontalAlignment="Center"
-                   Fill="{DynamicResource SeparatorBrush}"/>
-        <GridSplitter x:Name="SidebarSplitter" Grid.Column="1"
-                      Width="6" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                      Background="Transparent" Cursor="SizeWE"
-                      ResizeBehavior="PreviousAndNext" ResizeDirection="Columns"/>
-        <Rectangle Grid.Column="3" Width="1" HorizontalAlignment="Center"
-                   Fill="{DynamicResource SeparatorBrush}"/>
-        <GridSplitter x:Name="ListSplitter" Grid.Column="3"
-                      Width="6" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                      Background="Transparent" Cursor="SizeWE"
-                      ResizeBehavior="PreviousAndNext" ResizeDirection="Columns"/>
+        <GridSplitter x:Name="SidebarSplitter" Grid.Column="1" Width="10"
+                      HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Cursor="SizeWE"
+                      ResizeBehavior="PreviousAndNext" ResizeDirection="Columns"
+                      AutomationProperties.Name="Resize menu" Background="Transparent"/>
 
         <!-- ══════════════════════════════════════ -->
-        <!-- SIDEBAR                                -->
+        <!-- LEFT COLUMN: folders, meetings, bar    -->
         <!-- ══════════════════════════════════════ -->
-        <Grid Grid.Column="0" Background="{DynamicResource SidebarBackgroundBrush}">
-            <!-- Full sidebar — visible when expanded -->
-            <Grid x:Name="SidebarContent">
+        <Grid x:Name="SidebarContent" Grid.Column="0" SizeChanged="SidebarContent_SizeChanged">
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
+                <RowDefinition x:Name="FoldersRow" Height="300" MinHeight="90"/>
+                <RowDefinition Height="10"/>
+                <RowDefinition x:Name="MeetingsRow" Height="*" MinHeight="150"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- Header -->
-            <Grid Grid.Row="0" Margin="16,16,16,8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="FOLDERS" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11"
-                           FontWeight="SemiBold" VerticalAlignment="Center"/>
-                <Button x:Name="CollapseSidebarButton" Grid.Column="1"
-                        Content="◀" ToolTip="Hide folders"
-                        Style="{DynamicResource GhostButton}"
-                        Padding="6,3" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}"
-                        Click="CollapseSidebarButton_Click"/>
-            </Grid>
+            <!-- Row 1: Ship's Log (folders) -->
+            <ContentControl Grid.Row="0" Style="{StaticResource StripePanel}">
+                <DockPanel Margin="10,6,10,8">
+                    <Grid DockPanel.Dock="Top">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Width="28" Height="28" CornerRadius="9" Background="{DynamicResource AccentBrush}">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource IconMic}"
+                                  Stroke="{DynamicResource OnAccentBrush}"/>
+                        </Border>
+                        <TextBlock Grid.Column="1" Text="SHIP'S LOG" Margin="9,0,0,0" VerticalAlignment="Center"
+                                   FontSize="15" FontWeight="Bold" Foreground="{DynamicResource HeaderTextBrush}"/>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal">
+                            <Button x:Name="FoldersMaxButton" Style="{DynamicResource IconButton}" ToolTip="Maximize folders" AutomationProperties.Name="Maximize folders" Click="FoldersMaxButton_Click">
+                                <Path x:Name="FoldersMaxIcon" Style="{StaticResource Icon}" Width="14" Height="14" Data="{StaticResource IconMaximize}"/>
+                            </Button>
+                            <Button x:Name="FoldersMinButton" Style="{DynamicResource IconButton}" ToolTip="Minimize folders" AutomationProperties.Name="Minimize folders" Click="FoldersMinButton_Click">
+                                <Path x:Name="FoldersMinIcon" Style="{StaticResource Icon}" Width="14" Height="14" Data="{StaticResource IconChevronDown}"/>
+                            </Button>
+                            <Button x:Name="CollapseSidebarButton" Style="{DynamicResource IconButton}" ToolTip="Hide menu" AutomationProperties.Name="Hide menu" Click="CollapseSidebarButton_Click">
+                                <Path Style="{StaticResource Icon}" Width="14" Height="14" Data="{StaticResource IconChevronLeft}"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
 
-            <!-- New Folder Button -->
-            <Button Grid.Row="1" Content="＋  New Folder"
-                    Style="{DynamicResource PrimaryButton}"
-                    Margin="10,0,10,12"
-                    Click="NewFolderButton_Click"/>
-
-            <!-- Folder List -->
-            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-                <StackPanel>
-                    <!-- All Meetings -->
-                    <Border x:Name="AllMeetingsBorder" Cursor="Hand"
-                            Margin="0,0,0,5"
-                            MouseEnter="BlockedNav_MouseEnter"
-                            MouseLeftButtonDown="AllMeetings_Click">
-                        <Grid Margin="16,9">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="📁" FontSize="15" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="1" Text="All Meetings"
-                                       Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13.5"
-                                       Margin="10,0,0,0" VerticalAlignment="Center"/>
-                        </Grid>
-                    </Border>
-
-                    <!-- Trash -->
-                    <Border x:Name="TrashBorder" Cursor="Hand"
-                            Margin="0,0,0,5"
-                            MouseEnter="BlockedNav_MouseEnter"
-                            MouseLeftButtonDown="Trash_Click">
-                        <Grid Margin="16,9">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="🗑" FontSize="15" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="1" Text="Trash"
-                                       Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13.5"
-                                       Margin="10,0,0,0" VerticalAlignment="Center"/>
-                            <!-- Trash count badge -->
-                            <Border x:Name="TrashCountBadge" Grid.Column="2"
-                                    CornerRadius="10" Padding="6,1"
-                                    Background="#FF3A1A1A" Visibility="Collapsed">
-                                <TextBlock x:Name="TrashCountText" FontSize="11"
-                                           Foreground="#FFEF5350"/>
-                            </Border>
-                        </Grid>
-                    </Border>
-
-                    <Rectangle Height="1" Fill="{DynamicResource SeparatorBrush}" Margin="0,4"/>
-
-                    <!-- Dynamic Folders -->
-                    <ItemsControl x:Name="FolderList">
+                    <DockPanel x:Name="FoldersBody" Margin="0,8,0,0">
+                        <Button x:Name="NewFolderButton" DockPanel.Dock="Bottom" HorizontalAlignment="Left"
+                                Style="{DynamicResource GhostButton}" Foreground="{DynamicResource AccentBrush}"
+                                AutomationProperties.Name="New Folder" Click="NewFolderButton_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource Icon}" Width="13" Height="13" Data="{StaticResource IconPlus}"/>
+                                <TextBlock Text="New folder" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <Border x:Name="AllMeetingsBorder" Cursor="Hand" CornerRadius="10" Margin="0,0,0,2"
+                                        Background="Transparent"
+                                        MouseEnter="BlockedNav_MouseEnter"
+                                        MouseLeftButtonDown="AllMeetings_Click">
+                                    <StackPanel Orientation="Horizontal" Margin="12,8">
+                                        <Path Style="{StaticResource Icon}" Data="{StaticResource IconStack}"
+                                              Stroke="{DynamicResource TextSecondaryBrush}"/>
+                                        <TextBlock Text="All Meetings" FontSize="13.5" Margin="10,0,0,0"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    </StackPanel>
+                                </Border>
+                                <ItemsControl x:Name="FolderList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:FolderViewModel}">
                                 <Border x:Name="FolderCardBorder"
                                         Cursor="Hand"
-                                        Margin="0,0,0,5"
+                                        CornerRadius="10" Margin="0,0,0,2"
                                         MouseEnter="BlockedNav_MouseEnter"
                                         MouseLeftButtonDown="FolderItem_Click"
                                         Tag="{Binding}">
@@ -138,7 +106,7 @@
                                             </Style.Triggers>
                                         </Style>
                                     </Border.Style>
-                                    <Grid Margin="16,9">
+                                    <Grid Margin="12,8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
@@ -147,22 +115,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
 
-                                        <!-- Active indicator -->
-                                        <Border Width="3" HorizontalAlignment="Left"
-                                                Margin="-16,0,0,0" CornerRadius="0,2,2,0">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Background" Value="Transparent"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                            <Setter Property="Background" Value="#FF0078D4"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
-                                        </Border>
-
-                                        <TextBlock Text="📁" FontSize="15" VerticalAlignment="Center"/>
+                                        <Path Style="{StaticResource Icon}" Data="{StaticResource IconFolder}"
+                                              Stroke="{DynamicResource AccentBrush}"/>
 
                                         <!-- Folder name — read mode -->
                                         <TextBlock Grid.Column="1" Text="{Binding Name}"
@@ -187,9 +141,9 @@
                                         <!-- Folder name — edit mode (inline rename) -->
                                         <TextBox Grid.Column="1"
                                                  Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                 FontSize="13.5" FontFamily="Segoe UI"
+                                                 FontSize="13.5" 
                                                  Foreground="{DynamicResource TextPrimaryBrush}" Background="{DynamicResource InputBackgroundBrush}"
-                                                 BorderBrush="#FF0078D4" BorderThickness="1"
+                                                 BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
                                                  Padding="3,1" Margin="8,0,4,0"
                                                  VerticalAlignment="Center"
                                                  Tag="{Binding}"
@@ -235,9 +189,9 @@
                                         </Border>
 
                                         <!-- Rename button — appears on hover -->
-                                        <Button Grid.Column="3" Content="✏" FontSize="12"
+                                        <Button Grid.Column="3" AutomationProperties.Name="Rename folder" ToolTip="Rename folder"
                                                 VerticalAlignment="Center" Padding="5,2"
-                                                Cursor="Hand" Foreground="#FFAAAAAA"
+                                                Cursor="Hand" Foreground="{DynamicResource TextSecondaryBrush}"
                                                 Tag="{Binding}" Click="RenameFolder_Click">
                                             <Button.Style>
                                                 <Style TargetType="Button">
@@ -260,12 +214,13 @@
                                                     </Style.Triggers>
                                                 </Style>
                                             </Button.Style>
+                                            <Path Style="{StaticResource Icon}" Width="13" Height="13" Data="{StaticResource IconPencil}"/>
                                         </Button>
 
                                         <!-- Delete button — appears on hover -->
-                                        <Button Grid.Column="4" Content="×" FontSize="16"
+                                        <Button Grid.Column="4" AutomationProperties.Name="Delete folder" ToolTip="Delete folder"
                                                 VerticalAlignment="Center" Padding="6,2"
-                                                Cursor="Hand" Foreground="#FFAAAAAA"
+                                                Cursor="Hand" Foreground="{DynamicResource TextSecondaryBrush}"
                                                 Tag="{Binding}" Click="DeleteFolder_Click">
                                             <Button.Style>
                                                 <Style TargetType="Button">
@@ -288,130 +243,85 @@
                                                     </Style.Triggers>
                                                 </Style>
                                             </Button.Style>
+                                            <Path Style="{StaticResource Icon}" Width="11" Height="11" Data="{StaticResource IconClose}"/>
                                         </Button>
                                     </Grid>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                </StackPanel>
-            </ScrollViewer>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                </DockPanel>
+            </ContentControl>
 
-            <!-- Footer -->
-            <Border Grid.Row="3" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SeparatorBrush}" Padding="16,12">
-                <Grid>
-                    <Button Content="⚙  Settings" Style="{DynamicResource GhostButton}"
-                            HorizontalAlignment="Left"
-                            MouseEnter="BlockedButton_MouseEnter"
-                            Click="SettingsButton_Click"/>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button Content="🤖" Style="{DynamicResource GhostButton}"
-                                Width="32" Padding="0" FontSize="14"
-                                ToolTip="About AI results"
-                                Click="AiResultsButton_Click"/>
-                        <Button Content="ℹ" Style="{DynamicResource GhostButton}"
-                                Width="32" Padding="0" Margin="2,0,0,0"
-                                FontSize="15" ToolTip="About"
-                                Click="AboutButton_Click"/>
-                    </StackPanel>
-                </Grid>
-            </Border>
-            </Grid><!-- /SidebarContent -->
+            <GridSplitter x:Name="RowSplitter" Grid.Row="1" Height="10"
+                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Cursor="SizeNS"
+                          ResizeBehavior="PreviousAndNext" ResizeDirection="Rows"
+                          AutomationProperties.Name="Resize rows" Background="Transparent"
+                          DragCompleted="RowSplitter_DragCompleted" KeyUp="RowSplitter_KeyUp"/>
 
-            <!-- Collapsed strip — 32 px wide, shown instead of full sidebar -->
-            <Border x:Name="SidebarCollapsedStrip" Visibility="Collapsed" Background="{DynamicResource SidebarBackgroundBrush}">
-                <Button VerticalAlignment="Top" HorizontalAlignment="Stretch"
-                        Height="36" Margin="2,8,2,0"
-                        ToolTip="Show Folders"
-                        Click="ExpandSidebarButton_Click">
-                    <Button.Template>
-                        <ControlTemplate TargetType="Button">
-                            <Border x:Name="bg" Background="{DynamicResource ExpandButtonBackgroundBrush}" CornerRadius="4"
-                                    BorderBrush="{DynamicResource ExpandButtonBorderBrush}" BorderThickness="1">
-                                <TextBlock Text="▶" Foreground="{DynamicResource ExpandButtonIconBrush}" FontSize="11"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="bg" Property="Background" Value="{DynamicResource ExpandButtonHoverBrush}"/>
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Button.Template>
-                </Button>
-            </Border>
-        </Grid>
+            <!-- Row 2: meetings of the chosen folder -->
+            <ContentControl Grid.Row="2" Style="{StaticResource StripePanel}">
+                <DockPanel Margin="10,6,10,8">
+                    <Grid DockPanel.Dock="Top">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="FolderTitleText" Text="All Meetings" Margin="6,0,0,0"
+                                   Foreground="{DynamicResource HeaderTextBrush}" FontSize="15" FontWeight="Bold"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <Button x:Name="SearchToggleButton" Style="{DynamicResource IconButton}"
+                                    ToolTip="Search meetings" AutomationProperties.Name="Search meetings"
+                                    Click="SearchToggle_Click">
+                                <Path Style="{StaticResource Icon}" Width="14" Height="14" Data="{StaticResource IconSearch}"/>
+                            </Button>
+                            <Button x:Name="NewMeetingButton" Style="{DynamicResource PrimaryButton}"
+                                    Width="30" Height="30" Padding="0" Margin="2,0"
+                                    Visibility="Collapsed" ToolTip="New meeting" AutomationProperties.Name="New meeting"
+                                    MouseEnter="BlockedButton_MouseEnter" Click="NewMeetingButton_Click">
+                                <Path Style="{StaticResource Icon}" Width="13" Height="13" Data="{StaticResource IconPlus}"/>
+                            </Button>
+                            <Button x:Name="MeetingsMaxButton" Style="{DynamicResource IconButton}" ToolTip="Maximize meetings" AutomationProperties.Name="Maximize meetings" Click="MeetingsMaxButton_Click">
+                                <Path x:Name="MeetingsMaxIcon" Style="{StaticResource Icon}" Width="14" Height="14" Data="{StaticResource IconMaximize}"/>
+                            </Button>
+                            <Button x:Name="MeetingsMinButton" Style="{DynamicResource IconButton}" ToolTip="Minimize meetings" AutomationProperties.Name="Minimize meetings" Click="MeetingsMinButton_Click">
+                                <Path x:Name="MeetingsMinIcon" Style="{StaticResource Icon}" Width="14" Height="14" Data="{StaticResource IconChevronDown}"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
 
-        <!-- ══════════════════════════════════════ -->
-        <!-- MEETING LIST                           -->
-        <!-- ══════════════════════════════════════ -->
-        <Grid x:Name="MeetingListPanel" Grid.Column="2" Background="{DynamicResource PanelBackgroundBrush}">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
-
-            <!-- Header -->
-            <Grid Grid.Row="0" Margin="16,16,16,12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <!-- Collapse panel button — left side so it can't be confused with + New -->
-                <Button x:Name="CollapseListButton" Grid.Column="0"
-                        Content="◀" ToolTip="Hide meeting list"
-                        Style="{DynamicResource GhostButton}"
-                        Padding="6,5" FontSize="13" Margin="0,0,4,0" Foreground="{DynamicResource TextSecondaryBrush}"
-                        Click="CollapseListButton_Click"/>
-                <TextBlock x:Name="FolderTitleText" Grid.Column="1" Text="All Meetings"
-                           Foreground="{DynamicResource HeaderTextBrush}" FontSize="16" FontWeight="SemiBold"
-                           VerticalAlignment="Center"/>
-                <!-- Search toggle button -->
-                <Button x:Name="SearchToggleButton" Grid.Column="2"
-                        Content="🔍" ToolTip="Search meetings"
-                        Style="{DynamicResource GhostButton}"
-                        Padding="6,5" FontSize="13" Margin="0,0,2,0"
-                        Click="SearchToggle_Click"/>
-                <Button x:Name="NewMeetingButton" Grid.Column="3" Content="＋  New"
-                        Style="{DynamicResource PrimaryButton}"
-                        Padding="10,5" FontSize="12" Margin="4,0,0,0"
-                        Visibility="Collapsed"
-                        MouseEnter="BlockedButton_MouseEnter"
-                        Click="NewMeetingButton_Click"/>
-            </Grid>
-
-            <!-- Search — hidden by default, toggled by 🔍 button -->
-            <Border x:Name="SearchRow" Grid.Row="1" Margin="12,0,12,10"
-                    Visibility="Collapsed">
-                <TextBox x:Name="SearchBox" Style="{DynamicResource DarkTextBox}"
-                         ui:ControlHelper.PlaceholderText="Search all meetings — titles, transcripts, notes..."
-                         TextChanged="SearchBox_TextChanged"/>
-            </Border>
-
-            <!-- Meeting Items -->
-            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-                <ItemsControl x:Name="MeetingList">
+                    <DockPanel x:Name="MeetingsBody" Margin="0,8,0,0">
+                        <Border x:Name="SearchRow" DockPanel.Dock="Top" Margin="0,0,0,8" Visibility="Collapsed">
+                            <TextBox x:Name="SearchBox" Style="{DynamicResource DarkTextBox}"
+                                     ui:ControlHelper.PlaceholderText="Search all meetings..."
+                                     TextChanged="SearchBox_TextChanged"/>
+                        </Border>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="MeetingList" Margin="0,0,9,0">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:MeetingViewModel}">
                             <Border x:Name="MeetingCardBorder"
-                                    BorderThickness="0,0,0,1" BorderBrush="{DynamicResource SeparatorBrush}"
-                                    Cursor="Hand" Padding="16,12"
+                                    BorderThickness="1" CornerRadius="13" Margin="0,0,0,8"
+                                    Cursor="Hand" Padding="14,11"
                                     MouseEnter="BlockedNav_MouseEnter"
                                     MouseLeftButtonDown="MeetingItem_Click"
                                     Tag="{Binding}">
                                 <Border.Style>
                                     <Style TargetType="Border">
-                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}"/>
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource CardSelectedBrush}"/>
-                                            </DataTrigger>
                                             <Trigger Property="IsMouseOver" Value="True">
                                                 <Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/>
                                             </Trigger>
+                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource CardSelectedBrush}"/>
+                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </Border.Style>
@@ -425,7 +335,7 @@
                                                FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}"
                                                Margin="0,0,0,4" TextTrimming="CharacterEllipsis"/>
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
-                                        <TextBlock FontSize="11.5" Foreground="#FF666666">
+                                        <TextBlock FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}">
                                             <Run Text="{Binding DateDisplay, Mode=OneWay}"/>
                                             <Run Text=" · "/>
                                             <Run Text="{Binding DurationDisplay, Mode=OneWay}"/>
@@ -436,16 +346,16 @@
                                                 <Style TargetType="Border">
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding Status}" Value="Ready">
-                                                            <Setter Property="Background" Value="#FF1A3D1A"/>
+                                                            <Setter Property="Background" Value="{DynamicResource ReadyPillBrush}"/>
                                                         </DataTrigger>
                                                         <DataTrigger Binding="{Binding Status}" Value="Processing">
-                                                            <Setter Property="Background" Value="#FF3D2E00"/>
+                                                            <Setter Property="Background" Value="{DynamicResource BusyPillBrush}"/>
                                                         </DataTrigger>
                                                         <DataTrigger Binding="{Binding Status}" Value="Recording">
-                                                            <Setter Property="Background" Value="#FF3D1A1A"/>
+                                                            <Setter Property="Background" Value="{DynamicResource RecordPillBrush}"/>
                                                         </DataTrigger>
                                                         <DataTrigger Binding="{Binding Status}" Value="New">
-                                                            <Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/>
+                                                            <Setter Property="Background" Value="{DynamicResource NewPillBrush}"/>
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -455,16 +365,16 @@
                                                     <Style TargetType="TextBlock">
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding Status}" Value="Ready">
-                                                                <Setter Property="Foreground" Value="#FF4CAF50"/>
+                                                                <Setter Property="Foreground" Value="{DynamicResource ReadyTextBrush}"/>
                                                             </DataTrigger>
                                                             <DataTrigger Binding="{Binding Status}" Value="Processing">
-                                                                <Setter Property="Foreground" Value="#FFFFA726"/>
+                                                                <Setter Property="Foreground" Value="{DynamicResource BusyTextBrush}"/>
                                                             </DataTrigger>
                                                             <DataTrigger Binding="{Binding Status}" Value="Recording">
-                                                                <Setter Property="Foreground" Value="#FFEF5350"/>
+                                                                <Setter Property="Foreground" Value="{DynamicResource RecordTextBrush}"/>
                                                             </DataTrigger>
                                                             <DataTrigger Binding="{Binding Status}" Value="New">
-                                                                <Setter Property="Foreground" Value="#FF888888"/>
+                                                                <Setter Property="Foreground" Value="{DynamicResource NewTextBrush}"/>
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
@@ -475,7 +385,7 @@
                                     <!-- Audio file ID (only shown when a file exists) -->
                                     <TextBlock Text="{Binding AudioFileName, Mode=OneWay}"
                                                FontSize="10.5" FontFamily="Consolas"
-                                               Foreground="#FF555555" TextTrimming="CharacterEllipsis">
+                                               Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Visibility" Value="Visible"/>
@@ -506,8 +416,8 @@
                                             </Style>
                                         </StackPanel.Style>
                                         <!-- Edit title -->
-                                        <Button Content="✏" FontSize="12" ToolTip="Rename meeting"
-                                                Padding="6,3" Cursor="Hand" Foreground="#FFAAAAAA"
+                                        <Button ToolTip="Rename meeting" AutomationProperties.Name="Rename meeting"
+                                                Padding="6,3" Cursor="Hand" Foreground="{DynamicResource TextSecondaryBrush}"
                                                 Tag="{Binding}" Click="EditMeeting_Click"
                                                 Background="Transparent" BorderThickness="0">
                                             <Button.Template>
@@ -517,10 +427,11 @@
                                                     </Border>
                                                 </ControlTemplate>
                                             </Button.Template>
+                                            <Path Style="{StaticResource Icon}" Width="13" Height="13" Data="{StaticResource IconPencil}"/>
                                         </Button>
                                         <!-- Move to folder -->
-                                        <Button Content="📁" FontSize="13" ToolTip="Move to folder..."
-                                                Padding="6,3" Cursor="Hand" Foreground="#FFAAAAAA"
+                                        <Button ToolTip="Move to folder..." AutomationProperties.Name="Move to folder"
+                                                Padding="6,3" Cursor="Hand" Foreground="{DynamicResource TextSecondaryBrush}"
                                                 MouseEnter="BlockedNav_MouseEnter"
                                                 Tag="{Binding}" Click="MoveMeeting_Click"
                                                 Background="Transparent" BorderThickness="0">
@@ -531,10 +442,11 @@
                                                     </Border>
                                                 </ControlTemplate>
                                             </Button.Template>
+                                            <Path Style="{StaticResource Icon}" Width="14" Height="14" Data="{StaticResource IconMove}"/>
                                         </Button>
                                         <!-- Delete -->
-                                        <Button Content="×" FontSize="16"
-                                                Padding="6,3" Cursor="Hand" Foreground="#FFAAAAAA"
+                                        <Button ToolTip="Delete meeting" AutomationProperties.Name="Delete meeting"
+                                                Padding="6,3" Cursor="Hand" Foreground="{DynamicResource TextSecondaryBrush}"
                                                 MouseEnter="BlockedNav_MouseEnter"
                                                 Tag="{Binding}" Click="DeleteMeeting_Click"
                                                 Background="Transparent" BorderThickness="0">
@@ -545,6 +457,7 @@
                                                     </Border>
                                                 </ControlTemplate>
                                             </Button.Template>
+                                            <Path Style="{StaticResource Icon}" Width="11" Height="11" Data="{StaticResource IconClose}"/>
                                         </Button>
                                     </StackPanel>
 
@@ -561,8 +474,8 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </StackPanel.Style>
-                                        <Button Content="↩" FontSize="15" ToolTip="Restore (text only)"
-                                                Padding="6,3" Cursor="Hand" Foreground="#FF4CAF50"
+                                        <Button ToolTip="Restore (text only)" AutomationProperties.Name="Restore meeting"
+                                                Padding="6,3" Cursor="Hand" Foreground="{DynamicResource ReadyTextBrush}"
                                                 Tag="{Binding}" Click="RestoreMeeting_Click"
                                                 Background="Transparent" BorderThickness="0">
                                             <Button.Template>
@@ -572,9 +485,10 @@
                                                     </Border>
                                                 </ControlTemplate>
                                             </Button.Template>
+                                            <Path Style="{StaticResource Icon}" Width="14" Height="14" Data="{StaticResource IconRestore}"/>
                                         </Button>
-                                        <Button Content="✕" FontSize="13" ToolTip="Remove from Trash (data kept in DB)"
-                                                Padding="6,3" Cursor="Hand" Foreground="#FFEF5350"
+                                        <Button ToolTip="Remove from Trash (data kept in DB)" AutomationProperties.Name="Remove from Trash"
+                                                Padding="6,3" Cursor="Hand" Foreground="{DynamicResource RecordTextBrush}"
                                                 Tag="{Binding}" Click="HideFromTrash_Click"
                                                 Background="Transparent" BorderThickness="0">
                                             <Button.Template>
@@ -584,6 +498,7 @@
                                                     </Border>
                                                 </ControlTemplate>
                                             </Button.Template>
+                                            <Path Style="{StaticResource Icon}" Width="11" Height="11" Data="{StaticResource IconClose}"/>
                                         </Button>
                                     </StackPanel>
                                 </Grid>
@@ -591,60 +506,62 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-            </ScrollViewer>
+                        </ScrollViewer>
+                    </DockPanel>
+                </DockPanel>
+            </ContentControl>
+
+            <!-- Row 3: Trash and Settings -->
+            <Border Grid.Row="3" Margin="0,8,0,0" Padding="4" CornerRadius="16" BorderThickness="1"
+                    BorderBrush="{DynamicResource SeparatorBrush}" Background="{DynamicResource PanelBackgroundBrush}">
+                <UniformGrid Rows="1">
+                    <Button x:Name="TrashButton" Style="{DynamicResource GhostButton}" AutomationProperties.Name="Trash"
+                            MouseEnter="BlockedButton_MouseEnter" Click="Trash_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Icon}" Width="14" Height="14" Data="{StaticResource IconTrash}"/>
+                            <TextBlock Text="Trash" Margin="8,0,0,0"/>
+                            <Border x:Name="TrashCountBadge" CornerRadius="9" Padding="6,0" Margin="7,0,0,0"
+                                    Background="{DynamicResource RecordPillBrush}" Visibility="Collapsed">
+                                <TextBlock x:Name="TrashCountText" FontSize="11"
+                                           Foreground="{DynamicResource RecordTextBrush}"/>
+                            </Border>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="SettingsButton" Style="{DynamicResource GhostButton}" AutomationProperties.Name="Settings"
+                            MouseEnter="BlockedButton_MouseEnter" Click="SettingsButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Icon}" Width="14" Height="14" Data="{StaticResource IconSettings}"/>
+                            <TextBlock Text="Settings" Margin="8,0,0,0"/>
+                        </StackPanel>
+                    </Button>
+                </UniformGrid>
+            </Border>
         </Grid>
+
+        <!-- Shown in place of the left column while the menu is hidden -->
+        <Button x:Name="SidebarCollapsedStrip" Grid.Column="0" Visibility="Collapsed"
+                Style="{DynamicResource IconButton}" VerticalAlignment="Top" Margin="0,6,0,0"
+                ToolTip="Show menu" AutomationProperties.Name="Show menu" Click="ExpandSidebarButton_Click">
+            <Path Style="{StaticResource Icon}" Data="{StaticResource IconChevronRight}"/>
+        </Button>
 
         <!-- ══════════════════════════════════════ -->
         <!-- DETAIL / CONTENT AREA                  -->
         <!-- ══════════════════════════════════════ -->
-        <Grid Grid.Column="4" Background="{DynamicResource AppBackgroundBrush}">
-            <!-- Content Frame - swapped by code-behind -->
-            <Frame x:Name="ContentFrame" NavigationUIVisibility="Hidden"
-                   Background="Transparent"/>
+        <ContentControl Grid.Column="2" Style="{StaticResource StripePanel}">
+            <Grid Margin="2,0,2,4">
+                <!-- Content Frame - swapped by code-behind -->
+                <Frame x:Name="ContentFrame" NavigationUIVisibility="Hidden" Background="Transparent"/>
 
-            <!-- Empty state -->
-            <StackPanel x:Name="EmptyState" VerticalAlignment="Center"
-                        HorizontalAlignment="Center">
-                <TextBlock Text="🎙️" FontSize="48" HorizontalAlignment="Center"
-                           Margin="0,0,0,16"/>
-                <TextBlock Text="Select a meeting or create a new one"
-                           Foreground="{DynamicResource TextMutedBrush}" FontSize="14"
-                           HorizontalAlignment="Center"/>
-            </StackPanel>
-        </Grid>
-
-        <!-- Shows in content column when meeting list is collapsed -->
-        <Button x:Name="ExpandListButton"
-                Grid.Column="4"
-                ToolTip="Show Meetings"
-                Visibility="Collapsed"
-                VerticalAlignment="Top"
-                HorizontalAlignment="Left"
-                Height="36"
-                Width="130"
-                Margin="12,8,0,0"
-                Panel.ZIndex="10"
-                Click="ExpandListButton_Click">
-            <Button.Template>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="bg" Background="{DynamicResource ExpandButtonBackgroundBrush}" CornerRadius="6"
-                            BorderBrush="{DynamicResource ExpandButtonBorderBrush}" BorderThickness="1">
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
-                                    VerticalAlignment="Center">
-                            <TextBlock Text="▶" Foreground="{DynamicResource ExpandButtonIconBrush}" FontSize="12"
-                                       VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock Text="Meetings" Foreground="{DynamicResource TextPrimaryBrush}"
-                                       FontSize="12" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="bg" Property="Background" Value="{DynamicResource ExpandButtonHoverBrush}"/>
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Button.Template>
-        </Button>
-
+                <!-- Empty state -->
+                <StackPanel x:Name="EmptyState" VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <Path Style="{StaticResource Icon}" Width="44" Height="44" Data="{StaticResource IconMic}"
+                          Stroke="{DynamicResource AccentBrush}" Margin="0,0,0,16"/>
+                    <TextBlock Text="Select a meeting or create a new one"
+                               Foreground="{DynamicResource TextMutedBrush}" FontSize="14"
+                               HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Grid>
+        </ContentControl>
     </Grid>
 </Window>

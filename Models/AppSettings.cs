@@ -82,6 +82,8 @@ public class AppSettings
     public string Theme { get; set; } = "Dark";
     public bool MinimizeToTrayOnClose { get; set; } = true;
     public bool ShowTrayTimer { get; set; } = true;
+    /// <summary>Zoom (percent) for notes, transcript, summary and chat answers on the meeting page.</summary>
+    public int ContentTextScale { get; set; } = 100;
 
     // App Watcher
     public bool AppWatcherEnabled { get; set; } = false;
