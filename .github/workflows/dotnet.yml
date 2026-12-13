@@ -12,7 +12,7 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   APP_NAME: MeetingNotes
-  ProjectLocation: bin/Release/net10.0-windows7.0/win-x64/
+  ProjectLocation: bin/Release/net11.0-windows7.0/win-x64/
 
 jobs:
   get-version:
@@ -38,7 +38,7 @@ jobs:
     - name: Setup .NET
       uses: actions/setup-dotnet@v4
       with:
-        dotnet-version: 10.0.x
+        dotnet-version: 11.0.x
     - name: Restore dependencies
       run: dotnet restore MeetingNotes.csproj -r win-x64
     - name: Build Windows
@@ -46,7 +46,7 @@ jobs:
     - name: Zip Windows build
       run: Compress-Archive -Path ${{ env.ProjectLocation }}* -DestinationPath "${{ env.APP_NAME }} - ${{ env.VERSION }}.zip"
     - name: Publish Windows app (for MSI)
-      # Self-contained ON PURPOSE: the MSI must not depend on the .NET 10 Desktop
+      # Self-contained ON PURPOSE: the MSI must not depend on the .NET 11 Desktop
       # Runtime already being present, or the app installs fine on a clean machine
       # and then fails to launch - a Microsoft Store certification failure.
       # This is the MSI path only and has NO bearing on the MSIX 10.2.4.2 policy

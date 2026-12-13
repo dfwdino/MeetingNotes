@@ -49,8 +49,10 @@ public class ActiveWindowMonitor : IDisposable
             GetWindowThreadProcessId(hwnd, out uint pid);
             if (pid == 0) return;
 
-            var process = Process.GetProcessById((int)pid);
-            var procName = process.ProcessName.ToLowerInvariant();
+            // The foreground process can exit between the two calls above and this one
+            if (!Process.TryGetProcessById((int)pid, out var process)) return;
+            using var foreground = process;
+            var procName = foreground.ProcessName.ToLowerInvariant();
 
             var watchList = _settings.WatchedApps
                 .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -68,11 +70,11 @@ public class ActiveWindowMonitor : IDisposable
 
                 _lastNotifiedProcess = procName;
                 _lastNotifyTime = DateTime.Now;
-                WatchedAppActivated?.Invoke(this, process.ProcessName);
+                WatchedAppActivated?.Invoke(this, foreground.ProcessName);
                 break;
             }
         }
-        catch { /* process may have exited between GetForegroundWindow and GetProcessById */ }
+        catch { /* the process can still exit before ProcessName is read */ }
     }
 
     public void Dispose() => _timer?.Dispose();

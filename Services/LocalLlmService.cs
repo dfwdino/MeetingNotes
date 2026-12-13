@@ -80,7 +80,7 @@ public class LocalLlmService : ILlmService
             return await RunSummaryPassAsync(promptTemplate + transcript, progress, cancellationToken);
 
         var sections = SplitAtLineBoundaries(transcript, SectionTargetChars);
-        var sectionSummaries = new List<string>();
+        List<string> sectionSummaries = [with(capacity: sections.Count)];
         for (int i = 0; i < sections.Count; i++)
         {
             var header = $"(This is section {i + 1} of {sections.Count} of a longer meeting.)\n";
