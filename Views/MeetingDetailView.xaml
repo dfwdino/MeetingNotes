@@ -14,6 +14,7 @@
             <RowDefinition Height="Auto"/>  <!-- Record / Process / Review -->
             <RowDefinition Height="Auto"/>  <!-- Pending re-encrypt warning -->
             <RowDefinition Height="Auto"/>  <!-- Tabs -->
+            <RowDefinition Height="Auto"/>  <!-- Find in summary / transcript -->
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
@@ -152,8 +153,39 @@
                     Click="LargerText_Click"/>
         </StackPanel>
 
+        <!-- Find in the summary or transcript -->
+        <Grid x:Name="FindBar" Grid.Row="4" Margin="24,4,24,4" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="FindBox" Style="{DynamicResource DarkTextBox}"
+                     ui:ControlHelper.PlaceholderText="Search summary and transcript... (Ctrl+F)"
+                     AutomationProperties.Name="Search summary and transcript"
+                     ToolTip="Enter for the next match, Shift+Enter for the previous one, Esc to clear"
+                     TextChanged="FindBox_TextChanged" PreviewKeyDown="FindBox_PreviewKeyDown"/>
+            <TextBlock x:Name="FindStatus" Grid.Column="1" Margin="10,0,2,0" FontSize="12.5" VerticalAlignment="Center"
+                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+            <Button x:Name="FindOtherTabButton" Grid.Column="2" Style="{DynamicResource GhostButton}" Padding="8,5"
+                    Foreground="{DynamicResource AccentBrush}" ToolTip="Show the matches on the other tab"
+                    Visibility="Collapsed" Click="FindOtherTab_Click"/>
+            <Button x:Name="FindPreviousButton" Grid.Column="3" Style="{DynamicResource IconButton}" IsEnabled="False"
+                    ToolTip="Previous match (Shift+Enter)" AutomationProperties.Name="Previous match"
+                    Click="FindPrevious_Click">
+                <Path Style="{StaticResource Icon}" Width="14" Height="14" Data="{StaticResource IconChevronLeft}"/>
+            </Button>
+            <Button x:Name="FindNextButton" Grid.Column="4" Style="{DynamicResource IconButton}" IsEnabled="False"
+                    ToolTip="Next match (Enter)" AutomationProperties.Name="Next match"
+                    Click="FindNext_Click">
+                <Path Style="{StaticResource Icon}" Width="14" Height="14" Data="{StaticResource IconChevronRight}"/>
+            </Button>
+        </Grid>
+
         <!-- Tab Content -->
-        <Grid Grid.Row="4">
+        <Grid Grid.Row="5">
 
             <!-- My Notes Tab -->
             <Grid x:Name="MyNotesPanel" Visibility="Collapsed">
@@ -214,13 +246,15 @@
                             ToolTip="Split this meeting's transcript at a chosen line and create a new meeting with the second half"
                             Visibility="Collapsed" Click="SplitButton_Click"/>
                 </DockPanel>
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,10,24,16">
-                    <TextBox x:Name="TranscriptText" Style="{StaticResource ReadOnlyContent}"/>
+                <ScrollViewer x:Name="TranscriptScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,10,24,16"
+                              ScrollChanged="Find_ScrollChanged">
+                    <TextBox x:Name="TranscriptText" Style="{StaticResource ReadOnlyContent}"
+                             TextChanged="TranscriptText_TextChanged"/>
                 </ScrollViewer>
             </Grid>
 
             <!-- AI Summary Tab: one card per section -->
-            <ScrollViewer x:Name="SummaryPanel" Visibility="Collapsed"
+            <ScrollViewer x:Name="SummaryPanel" Visibility="Collapsed" ScrollChanged="Find_ScrollChanged"
                           VerticalScrollBarVisibility="Auto" Padding="24,10,24,16">
                 <ItemsControl x:Name="SummaryCards">
                     <ItemsControl.ItemTemplate>
@@ -244,10 +278,11 @@
                                     </Style>
                                 </Border.Style>
                                 <StackPanel>
-                                    <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource HeaderTextBrush}">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
+                                    <!-- A read-only TextBox like the body, so the find box can search and highlight it -->
+                                    <TextBox Text="{Binding Title, Mode=OneWay}" FontSize="15" FontWeight="Bold"
+                                             Foreground="{DynamicResource HeaderTextBrush}">
+                                        <TextBox.Style>
+                                            <Style TargetType="TextBox" BasedOn="{StaticResource ReadOnlyContent}">
                                                 <Setter Property="Margin" Value="0,0,0,4"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding Title}" Value="">
@@ -255,8 +290,8 @@
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
+                                        </TextBox.Style>
+                                    </TextBox>
                                     <TextBox Text="{Binding Body, Mode=OneWay}" Style="{StaticResource ReadOnlyContent}"
                                              AutomationProperties.AutomationId="SummaryText"/>
                                 </StackPanel>

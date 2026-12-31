@@ -42,6 +42,7 @@ public partial class MeetingDetailView : Page
         _llm = llm;
         _settings = settings;
         SetupSaveTimer();
+        SetupFind();
         ApplyTextSize(_settings.ContentTextScale);
     }
 
@@ -196,6 +197,7 @@ public partial class MeetingDetailView : Page
         EncryptedBadge.Visibility = Visibility.Visible;
         EncryptedOverlay.Visibility = Visibility.Visible;
         TabBar.Visibility = Visibility.Collapsed;
+        FindBar.Visibility = Visibility.Collapsed;
         MyNotesPanel.Visibility = Visibility.Collapsed;
         TranscriptPanel.Visibility = Visibility.Collapsed;
         SummaryPanel.Visibility = Visibility.Collapsed;
@@ -240,6 +242,7 @@ public partial class MeetingDetailView : Page
         _suppressNoteChange = true;
         try { MyNotesBox.Document.Blocks.Clear(); }
         finally { _suppressNoteChange = false; }
+        FindBox.Text = string.Empty;
         TranscriptText.Text = string.Empty;
         ShowSummary(null);
         ChatSearchBox.Text = string.Empty;
@@ -507,6 +510,9 @@ public partial class MeetingDetailView : Page
             && !string.IsNullOrWhiteSpace(_meetingVm?.Transcript);
         SplitButton.Visibility = canSplit ? Visibility.Visible : Visibility.Collapsed;
 
+        FindBar.Visibility = tab is "Summary" or "Transcript" ? Visibility.Visible : Visibility.Collapsed;
+        RefreshFind(jump: true);
+
         HighlightTab(tab);
     }
 
@@ -526,10 +532,15 @@ public partial class MeetingDetailView : Page
         SummaryPanel.Visibility    = Visibility.Collapsed;
         ChatPanel.Visibility       = Visibility.Collapsed;
         NewMeetingPanel.Visibility = Visibility.Visible;
+        FindBar.Visibility = Visibility.Collapsed;
         HighlightTab(null);
     }
 
-    private void ShowSummary(string? text) => SummaryCards.ItemsSource = SummaryFormatter.Parse(text);
+    private void ShowSummary(string? text)
+    {
+        SummaryCards.ItemsSource = SummaryFormatter.Parse(text);
+        RefreshFind(jump: false);
+    }
 
     private (bool runAI, bool forceTranscribe) GetReprocessMode()
     {
