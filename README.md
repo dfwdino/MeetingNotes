@@ -1,43 +1,35 @@
-<a href="https://www.buymeacoffee.com/nccapps" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-blue.png" alt="Buy Me a Coffee" style="height: 60px !important;width: 217px !important;" ></a>
+<h1 align="center">Meeting Notes</h1>
 
+<p align="center">Record, transcribe and summarize meetings on your own PC.</p>
 
-Ollama/Lm Stduio is needed and tested with llama3.2b.  All other plugins should be downloaded at first load time.  Whisper.net is used for the transcripting.
+<p align="center"><a href="https://www.buymeacoffee.com/nccapps"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-blue.png" alt="Buy Me a Coffee" height="50"></a></p>
 
-<b>Last Updated June 13th 2026 </b>
+![AI summary of a meeting](docs/screenshots/summary.png)
 
+### Record
 
-<h1>Screen shots of the app</h1>  
-<img width="1289" height="765" alt="MeetingNotesMainScreen" src="https://github.com/user-attachments/assets/eeb6e282-952f-4653-950e-5a8e4cc0f7fa" />
+![Choosing the audio devices before recording](docs/screenshots/record.png)
 
-<br/>
-<br/>
-<br/>
+### Search the transcript
 
+![Searching inside a transcript](docs/screenshots/search.png)
 
+### Ask questions
 
-Now you can pick where the audio and microphone are being used.
-<img width="766" height="286" alt="image" src="https://github.com/user-attachments/assets/1406c0d2-30cd-4bee-a5f1-d52270c02ce0" />
+![Asking the AI about a meeting](docs/screenshots/ask.png)
 
-<br/>
+### Encrypt
 
-<h1>Meeting Transcript</h1>
-<img width="841" height="758" alt="image" src="https://github.com/user-attachments/assets/678ac721-6cc3-46d7-be7d-3b0e4cd778c8" />
+![An encrypted meeting waiting for its password](docs/screenshots/encrypted.png)
 
-<h4>AI Summary (local)</h4>
-<img width="772" height="773" alt="image" src="https://github.com/user-attachments/assets/899c4b0c-5052-4c20-a275-090c079aa64c" />
+### Dark theme
 
-<h4>Encypted message</h3>
-Each meeting will ask you for a password. Not stored in the app.
-<img width="739" height="691" alt="image" src="https://github.com/user-attachments/assets/02c5d403-1912-40d3-8291-d81382f7d693" />
+![The app in its dark theme](docs/screenshots/dark.png)
 
-How its stored in the DB.
-<img width="2517" height="464" alt="image" src="https://github.com/user-attachments/assets/719a1aac-90eb-42eb-9d31-e8defb983a09" />
+### Settings
 
+![The settings page](docs/screenshots/settings.png)
 
-<br/>
+---
 
-<h1>Settings</h1>
-<img width="755" height="731" alt="image" src="https://github.com/user-attachments/assets/6fca5ff4-f3e0-4407-be80-1caadb043e7d" />
-
-
-
+Summaries and questions need [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai).
