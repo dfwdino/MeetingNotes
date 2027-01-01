@@ -12,6 +12,10 @@
 - New screenshots on this page
 - Descriptions of Ask questions, Encrypt and Settings on this page
 
+---
+
+### Main screen
+
 ![AI summary of a meeting](docs/screenshots/summary.png)
 
 ### Record
